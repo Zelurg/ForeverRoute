@@ -13,6 +13,7 @@ local Lib                -- LibQuestieDB
 local areaToUiMap = {}   -- areaId -> uiMapId
 local subZoneParent = {} -- areaId -> parent areaId
 local dungeonAreas = {}  -- areaId -> true
+local instanceAreas = {} -- areaId -> true (подземелья, поля боя, арены)
 local questXP = {}       -- questId -> { level, xp }
 local questCache = {}
 local nameCache = { Npc = {}, Object = {}, Item = {} }
@@ -94,6 +95,11 @@ function Data.Init()
         end
     end
 
+    -- Все инстансы (включая поля боя): там квесты не для открытого мира.
+    if zones and type(zones.instanceIdToAreaId) == "table" then
+        for _, areaId in pairs(zones.instanceIdToAreaId) do instanceAreas[areaId] = true end
+    end
+
     local xp = Lib.Support and Lib.Support.Get and Lib.Support.Get("QuestXP")
     if xp and type(xp.db) == "table" then questXP = xp.db end
     return true
@@ -113,6 +119,10 @@ end
 
 function Data.IsDungeonArea(areaId)
     return dungeonAreas[areaId] == true
+end
+
+function Data.IsInstanceArea(areaId)
+    return instanceAreas[areaId] == true
 end
 
 --- Точка маршрута из координат QuestieDB (проценты зоны)
