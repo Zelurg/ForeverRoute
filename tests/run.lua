@@ -22,7 +22,12 @@ local scenarios = {
     { name = "Human Mage lvl12, Westfall", faction = "Alliance", raceId = 1, raceFile = "Human", classFile = "MAGE", level = 12, map = 1436, x = 0.56, y = 0.47, completedAllBelow = 9 },
     -- Регрессия: у Фельдмаршала Корлиана в QuestieDB висят 18 вырезанных «Hinterlands Mission» —
     -- они не должны попадать в маршрут (квестов нет в клиенте).
-    { name = "Human Warrior lvl47, Hinterlands (removed quests)", faction = "Alliance", raceId = 1, raceFile = "Human", classFile = "WARRIOR", level = 47, map = 1425, x = 0.614, y = 0.344, completedAllBelow = 40 },
+    { name = "Human Warrior lvl47, Hinterlands (removed quests)", faction = "Alliance", raceId = 1, raceFile = "Human", classFile = "WARRIOR", level = 47, map = 1425, x = 0.614, y = 0.344, completedAllBelow = 40, log = { 2990 }, minQuests = 10,
+      noQuests = { 98895, 98897, 98899, 98901 }, planRejects = { { 98897, "objective-nowhere" } } },
+    -- Регрессия: рядом с персонажем квесты закончились, а в мире ещё есть.
+    -- Маршрут должен расширить радиус и продолжить, но без PvP-сдачи марок.
+    { name = "Gnome Warlock lvl47, Hinterlands (route continues)", faction = "Alliance", raceId = 7, raceFile = "Gnome", classFile = "WARLOCK", level = 47, map = 1425, x = 0.614, y = 0.344, completedAllBelow = 40, log = { 2990 }, minQuests = 10,
+      noQuests = { 98895, 98897, 98899, 98901 } },
 }
 
 local EK = { [1416]=1,[1417]=1,[1418]=1,[1419]=1,[1420]=1,[1421]=1,[1422]=1,[1423]=1,[1424]=1,[1425]=1,[1426]=1,[1427]=1,[1428]=1,[1429]=1,[1430]=1,[1431]=1,[1432]=1,[1433]=1,[1434]=1,[1435]=1,[1436]=1,[1437]=1,[1453]=1,[1455]=1,[1458]=1 }
@@ -103,8 +108,13 @@ for _, sc in ipairs(scenarios) do
     print("=== " .. sc.name)
     local lib = loadQuestieDB(sc)
     local state = { level = sc.level, xp = 0, map = sc.map, x = sc.x, y = sc.y, completed = {}, log = {}, logOrder = {} }
+    for _, qid in ipairs(sc.log or {}) do
+        state.log[qid] = { complete = false, objectives = {} }
+        state.logOrder[#state.logOrder + 1] = qid
+    end
     installWowStubs(sc, state)
     local ns = newNs()
+    if sc.searchRadius then ns.db.searchRadius = sc.searchRadius end
     assert(ns.Data.Init(), "Data.Init failed")
 
     if sc.completedAllBelow then
@@ -127,6 +137,11 @@ for _, sc in ipairs(scenarios) do
     end
 
     local ctx = ns.Player.Snapshot()
+    for _, r in ipairs(sc.planRejects or {}) do
+        local q = ns.Data.Quest(r[1])
+        local plan, why = ns.Planner._internal.BuildQuestPlan(q, ctx, ctx.pos.inst, nil, 40000)
+        check(not plan and why == r[2], "plan reject " .. r[1] .. ": " .. tostring(why))
+    end
     local t0 = os.clock()
     local avail = ns.Planner.CountAvailable(ctx)
     local route, reason = ns.Planner.Build(ctx)
@@ -166,6 +181,13 @@ for _, sc in ipairs(scenarios) do
             local s = route.steps[i]
             print(string.format("   %2d %s [%d] %-34s %s  (%.1f,%.1f) lvl %.1f", i, s.t, s.qlvl or 0, (s.name or "?"):sub(1, 34),
                 (s.target or ""):sub(1, 30), (s.x or 0) * 100, (s.y or 0) * 100, s.lvl or 0))
+        end
+        for _, qid in ipairs(sc.noQuests or {}) do
+            check(not pos[qid], "quest " .. qid .. " must not be in route")
+        end
+        if sc.minQuests then
+            check(route.quests >= sc.minQuests,
+                "route continues beyond local hub (" .. route.quests .. " < " .. sc.minQuests .. ")")
         end
 
         -- имитация прохождения через Route

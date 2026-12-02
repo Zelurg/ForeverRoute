@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.name = addonName
-ns.version = "0.1.1"
+ns.version = "0.1.3"
 -- Версия формата/правил построения маршрута. При изменении сохранённый маршрут перестраивается.
 ns.ROUTE_FORMAT = 2
 

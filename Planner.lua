@@ -22,6 +22,11 @@ local Yield = function() if ns.Yield then ns.Yield() end end
 local HUB_RADIUS = 60        -- ярдов: всё, что ближе, считается «той же точкой»
 local CLUSTER_RADIUS = 90    -- ярдов: радиус скопления спавнов для цели
 
+-- Если в радиусе searchRadius нашлось мало квестов, поиск расширяется кольцами:
+-- иначе маршрут обрывался, когда персонаж добил все квесты в округе.
+local MIN_LOCAL_QUESTS = 8   -- меньше этого локальный маршрут считается «пустым»
+local MAX_SEARCH_RADIUS = 40000 -- предел расширения: весь континент
+
 -- ---------------------------------------------------------------------------
 -- Уровни и опыт
 -- ---------------------------------------------------------------------------
@@ -235,6 +240,8 @@ function Planner.StaticEligible(q, ctx)
         return false, "maxlevel"
     end
     if Data.QuestInDungeon(q) then return false, "dungeon" end
+    -- Квесты в инстансах (в т.ч. на полях боя) в открытом мире не выполнить.
+    if Data.IsInstanceArea(q.zoneOrSort) then return false, "instance" end
     if Data.StartsFromItem(q) then return false, "item-start" end
     return true
 end
@@ -322,14 +329,14 @@ local function TourLength(start, points, finish)
     return total
 end
 
-local function BuildQuestPlan(q, ctx, inst, inLog)
+local function BuildQuestPlan(q, ctx, inst, inLog, radius)
     local plan = { id = q.id, q = q, inLog = inLog ~= nil, objs = {} }
     local anchor = ctx.pos
 
     if not inLog then
         local p, entry = GiverPoint(Data.Starters(q), anchor, inst, ctx.faction)
         if not p then return nil, "no-starter" end
-        if Dist(p, ctx.pos) > (ctx.settings.searchRadius or 2500) then return nil, "far" end
+        if Dist(p, ctx.pos) > (radius or ctx.settings.searchRadius or 2500) then return nil, "far" end
         plan.accept = p
         plan.acceptName = entry and entry.name
         anchor = p
@@ -354,9 +361,15 @@ local function BuildQuestPlan(q, ctx, inst, inLog)
             if p then
                 plan.objs[#plan.objs + 1] = { point = p, o = o }
                 points[#points + 1] = p
-            elseif o.points and #o.points > 0 and not inLog then
-                -- цели на другом континенте
-                return nil, "objective-elsewhere"
+            elseif not inLog then
+                if o.points and #o.points > 0 then
+                    -- цели на другом континенте
+                    return nil, "objective-elsewhere"
+                end
+                -- Цель не находится в мире: сдача марок с поля боя, покупные
+                -- предметы и т.п. Без неё квест не выполнить — в маршрут не берём,
+                -- иначе он превращается в фиктивное «взять и сразу сдать».
+                return nil, "objective-nowhere"
             end
         end
     end
@@ -374,7 +387,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Сбор кандидатов
 -- ---------------------------------------------------------------------------
-local function CollectCandidates(ctx, inst)
+local function CollectCandidates(ctx, inst, radius)
     local plans, byId = {}, {}
     local settings = ctx.settings
     local maxLevel = ctx.level + (settings.levelsAhead or 3)
@@ -389,7 +402,7 @@ local function CollectCandidates(ctx, inst)
     for qid, entry in pairs(ctx.log) do
         local q = Data.Quest(qid)
         if q and not (ctx.excluded and ctx.excluded[qid]) then
-            local plan = BuildQuestPlan(q, ctx, inst, entry)
+            local plan = BuildQuestPlan(q, ctx, inst, entry, radius)
             if plan then add(plan) end
         end
     end
@@ -404,7 +417,7 @@ local function CollectCandidates(ctx, inst)
                 local ok, why = Planner.StaticEligible(q, ctx)
                 if ok then
                     local plan
-                    plan, why = BuildQuestPlan(q, ctx, inst, nil)
+                    plan, why = BuildQuestPlan(q, ctx, inst, nil, radius)
                     if plan then add(plan) end
                 end
                 stats[why or "ok"] = (stats[why or "ok"] or 0) + 1
@@ -716,37 +729,70 @@ function Planner.Build(ctx)
     if not ctx.pos then return nil, "nopos" end
     local inst = ctx.pos.inst
 
-    local plans, byId, stats = CollectCandidates(ctx, inst)
+    -- Собираем планы сразу по всему континенту, а Greedy запускаем кольцами
+    -- вокруг персонажа: локальные квесты всё равно идут первыми, но когда
+    -- район исчерпан, маршрут продолжается в следующем хабе.
+    local maxRadius = math.max(ctx.settings.searchRadius or 2500, MAX_SEARCH_RADIUS)
+    local plans, byId, stats = CollectCandidates(ctx, inst, maxRadius)
     if #plans == 0 then return nil, "empty", stats end
 
-    local order = Greedy(plans, ctx, ctx.pos)
-    if #order == 0 then return nil, "empty", stats end
+    local function buildAt(radius)
+        local subset = {}
+        for _, p in ipairs(plans) do
+            if p.inLog or not p.accept or Dist(p.accept, ctx.pos) <= radius then
+                subset[#subset + 1] = p
+            end
+        end
+        if #subset == 0 then return nil end
 
-    local before = PathLength(order, ctx.pos)
-    if Validate(order, ctx, ctx.pos) then
-        order = Improve(order, ctx, ctx.pos, 3)
-    end
-    local after = PathLength(order, ctx.pos)
+        local order = Greedy(subset, ctx, ctx.pos)
+        if #order == 0 then return nil end
 
-    local steps, endLevel = ToSteps(order, ctx)
-    local quests = {}
-    local nq = 0
-    for _, s in ipairs(steps) do
-        if not quests[s.q] then quests[s.q] = true nq = nq + 1 end
+        local before = PathLength(order, ctx.pos)
+        if Validate(order, ctx, ctx.pos) then
+            order = Improve(order, ctx, ctx.pos, 3)
+        end
+        local after = PathLength(order, ctx.pos)
+
+        local steps, endLevel = ToSteps(order, ctx)
+        local quests = {}
+        local nq = 0
+        for _, s in ipairs(steps) do
+            if not quests[s.q] then quests[s.q] = true nq = nq + 1 end
+        end
+        return {
+            steps = steps,
+            quests = nq,
+            length = after,
+            lengthGreedy = before,
+            endLevel = endLevel,
+            inst = inst,
+            startLevel = ctx.level,
+            format = ns.ROUTE_FORMAT,
+            built = time and time() or 0,
+            candidates = #subset,
+            stats = stats,
+        }
     end
-    return {
-        steps = steps,
-        quests = nq,
-        length = after,
-        lengthGreedy = before,
-        endLevel = endLevel,
-        inst = inst,
-        startLevel = ctx.level,
-        format = ns.ROUTE_FORMAT,
-        built = time and time() or 0,
-        candidates = #plans,
-        stats = stats,
-    }
+
+    local radius = ctx.settings.searchRadius or 2500
+    local route = buildAt(radius)
+    if not route or route.quests < MIN_LOCAL_QUESTS then
+        -- Локальный район исчерпан: набираем горизонт планирования целиком.
+        -- Начинаем с большего радиуса и идём к следующему хабу, пока не наберём
+        -- maxQuests (или не упрёмся в размер континента).
+        local target = ctx.settings.maxQuests or 30
+        while radius < maxRadius do
+            radius = math.min(radius * 2, maxRadius)
+            local expanded = buildAt(radius)
+            if expanded then route = expanded end
+            if route and route.quests >= target then break end
+        end
+    end
+
+    if not route then return nil, "empty", stats end
+    return route
 end
 
-Planner._internal = { Validate = Validate, Greedy = Greedy, CollectCandidates = CollectCandidates, PathLength = PathLength }
+Planner._internal = { Validate = Validate, Greedy = Greedy, CollectCandidates = CollectCandidates, PathLength = PathLength,
+    BuildQuestPlan = BuildQuestPlan }
