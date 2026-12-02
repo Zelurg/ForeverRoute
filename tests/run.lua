@@ -1,7 +1,15 @@
 -- Офлайн-тест планировщика ForeverRoute на реальной базе QuestieDB.
 -- Запуск: lua5.1 tests/run.lua <путь к QuestieDB>   (по умолчанию /tmp/QuestieDB)
-local ADDON = arg and arg[0] and arg[0]:match("^(.*)/tests/run%.lua$") or "."
-if not ADDON:match("^/") then ADDON = os.getenv("PWD") .. "/" .. ADDON end
+local function addonRoot(script, fileName)
+    script = (script or ""):gsub("\\", "/")
+    local root = script:match("^(.*)/tests/" .. fileName .. "$")
+    if root then return root end
+    local dir = script:match("^(.*)/[^/]+$")
+    if not dir or dir == "tests" then return "." end
+    if dir:match("/tests$") then return dir:sub(1, -7) end
+    return dir
+end
+local ADDON = addonRoot(arg and arg[0], "run%.lua")
 local QDB = arg[1] or "/tmp/QuestieDB"
 
 local scenarios = {
@@ -17,7 +25,6 @@ local scenarios = {
 local EK = { [1416]=1,[1417]=1,[1418]=1,[1419]=1,[1420]=1,[1421]=1,[1422]=1,[1423]=1,[1424]=1,[1425]=1,[1426]=1,[1427]=1,[1428]=1,[1429]=1,[1430]=1,[1431]=1,[1432]=1,[1433]=1,[1434]=1,[1435]=1,[1436]=1,[1437]=1,[1453]=1,[1455]=1,[1458]=1 }
 
 local function loadQuestieDB(sc)
-    local cwd = os.getenv("PWD")
     -- emulator ожидает относительные пути от корня QuestieDB
     package.path = QDB .. "/?.lua;" .. package.path
     local emulator = dofile(QDB .. "/emulator/metadata.lua")

@@ -59,6 +59,7 @@ local ruRU = {
     EST_LEVEL = "ур. %.1f",
     SETTINGS = "Настройки",
     HORIZON = "Квестов в плане: %d",
+    TOOLTIP_HINT = "ЛКМ — сделать текущим, ПКМ — исключить квест",
 }
 
 local enUS = {
@@ -119,6 +120,7 @@ local enUS = {
     EST_LEVEL = "lvl %.1f",
     SETTINGS = "Settings",
     HORIZON = "Quests in plan: %d",
+    TOOLTIP_HINT = "Left click — set current, right click — exclude quest",
 }
 
 local clientLocale = (GetLocale and GetLocale()) or "enUS"

@@ -1,6 +1,15 @@
 -- Дымовой тест интерфейса: грузит весь аддон по .toc с имитацией фреймов,
 -- проходит вход в игру, построение маршрута, клики и слэш-команды.
-local ADDON = arg[0]:match("^(.*)/tests/ui_smoke%.lua$")
+local function addonRoot(script, fileName)
+    script = (script or ""):gsub("\\", "/")
+    local root = script:match("^(.*)/tests/" .. fileName .. "$")
+    if root then return root end
+    local dir = script:match("^(.*)/[^/]+$")
+    if not dir or dir == "tests" then return "." end
+    if dir:match("/tests$") then return dir:sub(1, -7) end
+    return dir
+end
+local ADDON = addonRoot(arg and arg[0], "ui_smoke%.lua")
 local QDB = arg[1] or "/tmp/QuestieDB"
 local emulator = dofile(QDB .. "/emulator/metadata.lua")
 local client = dofile(QDB .. "/emulator/client.lua")
