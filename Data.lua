@@ -22,6 +22,22 @@ local SPECIAL_REPEATABLE = 1
 local QUEST_FLAG_DAILY = 0x1000
 local QUEST_FLAG_WEEKLY = 0x8000
 
+-- QuestieDB оставляет в базе вырезанные из игры квесты и помечает их этим текстом
+-- в objectivesText. Получить такой квест в клиенте нельзя, в маршрут он не годится.
+local REMOVED_QUEST_MARKER = "no longer available within the game"
+
+local function IsRemovedQuest(q)
+    local text = q.objectivesText
+    if type(text) == "string" then return text:find(REMOVED_QUEST_MARKER, 1, true) ~= nil end
+    if type(text) == "table" then
+        for i = 1, #text do
+            local line = text[i]
+            if type(line) == "string" and line:find(REMOVED_QUEST_MARKER, 1, true) then return true end
+        end
+    end
+    return false
+end
+
 -- Опыт до следующего уровня (классическая таблица 1..59)
 Data.XP_TO_LEVEL = {
     400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
@@ -193,6 +209,7 @@ function Data.Quest(qid)
     -- повторяемые: флаг QuestieDB либо ежедневные/еженедельные флаги клиента
     q.repeatable = (q.specialFlags % 2) == SPECIAL_REPEATABLE
         or Data.HasBit(q.questFlags, QUEST_FLAG_DAILY) or Data.HasBit(q.questFlags, QUEST_FLAG_WEEKLY)
+    q.removed = IsRemovedQuest(q)
     questCache[qid] = q
     return q
 end

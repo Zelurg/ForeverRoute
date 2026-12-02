@@ -20,6 +20,9 @@ local scenarios = {
     { name = "Dwarf Rogue lvl10, Ironforge (junk check)", faction = "Alliance", raceId = 3, raceFile = "Dwarf", classFile = "ROGUE", level = 10, map = 1426, x = 0.53, y = 0.35, completedAllBelow = 8,
       junk = { 8795, 8517, 8518, 8511, 8499, 60860, 8811, 171, 172, 8653 }, notJunk = { 7, 783, 179, 3361 } },
     { name = "Human Mage lvl12, Westfall", faction = "Alliance", raceId = 1, raceFile = "Human", classFile = "MAGE", level = 12, map = 1436, x = 0.56, y = 0.47, completedAllBelow = 9 },
+    -- Регрессия: у Фельдмаршала Корлиана в QuestieDB висят 18 вырезанных «Hinterlands Mission» —
+    -- они не должны попадать в маршрут (квестов нет в клиенте).
+    { name = "Human Warrior lvl47, Hinterlands (removed quests)", faction = "Alliance", raceId = 1, raceFile = "Human", classFile = "WARRIOR", level = 47, map = 1425, x = 0.614, y = 0.344, completedAllBelow = 40 },
 }
 
 local EK = { [1416]=1,[1417]=1,[1418]=1,[1419]=1,[1420]=1,[1421]=1,[1422]=1,[1423]=1,[1424]=1,[1425]=1,[1426]=1,[1427]=1,[1428]=1,[1429]=1,[1430]=1,[1431]=1,[1432]=1,[1433]=1,[1434]=1,[1435]=1,[1436]=1,[1437]=1,[1453]=1,[1455]=1,[1458]=1 }
@@ -187,6 +190,32 @@ for _, sc in ipairs(scenarios) do
         end
         check(ns.Route.Current() == nil, "route walk finished (guard " .. guard .. ")")
     end
+end
+
+-- Регрессии по данным QuestieDB: вырезанные и повторяемые квесты не должны попадать в план.
+do
+    local sc = scenarios[1]
+    loadQuestieDB(sc)
+    installWowStubs(sc, { level = sc.level, xp = 0, map = sc.map, x = sc.x, y = sc.y, completed = {}, log = {}, logOrder = {} })
+    local ns = newNs()
+    assert(ns.Data.Init())
+    local removed, repeatable, bad = 0, 0, 0
+    for _, qid in ipairs(ns.Data.AllQuestIds()) do
+        local q = ns.Data.Quest(qid)
+        if q then
+            if q.removed then
+                removed = removed + 1
+                if not ns.Planner.IsJunk(q, sc.level) then bad = bad + 1 end
+            end
+            if q.specialFlags and q.specialFlags % 2 == 1 then
+                repeatable = repeatable + 1
+                if not ns.Planner.IsJunk(q, sc.level) then bad = bad + 1 end
+            end
+        end
+    end
+    print(string.format("=== Data filters: removed %d, repeatable %d", removed, repeatable))
+    check(removed > 0, "removed quests detected in QuestieDB")
+    check(bad == 0, "removed/repeatable quests filtered")
 end
 
 print(failures == 0 and "ALL OK" or ("FAILURES: " .. failures))

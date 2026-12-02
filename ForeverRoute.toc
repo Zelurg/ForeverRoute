@@ -3,7 +3,7 @@
 ## Notes: Анализ персонажа, оптимальный маршрут по квестам, стрелка и автоматическое взятие/сдача квестов.
 ## Notes-ruRU: Анализ персонажа, оптимальный маршрут по квестам, стрелка и автоматическое взятие/сдача квестов.
 ## Author: Zelurg
-## Version: 0.1.1
+## Version: 0.1.2
 ## Category: Quests
 ## Dependencies: QuestieDB
 ## OptionalDeps: Questie, TomTom
