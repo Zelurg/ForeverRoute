@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: ForeverRoute
+## Notes: Анализ персонажа, оптимальный маршрут по квестам, стрелка и автоматическое взятие/сдача квестов.
+## Notes-ruRU: Анализ персонажа, оптимальный маршрут по квестам, стрелка и автоматическое взятие/сдача квестов.
+## Author: Zelurg
+## Version: 0.1.1
+## Category: Quests
+## Dependencies: QuestieDB
+## OptionalDeps: Questie, TomTom
+## SavedVariables: ForeverRouteDB
+## SavedVariablesPerCharacter: ForeverRouteCharDB
+## IconTexture: Interface\AddOns\ForeverRoute\Media\icon.tga
+
+Locales.lua
+Core.lua
+Geo.lua
+Data.lua
+Player.lua
+Planner.lua
+Route.lua
+AutoQuest.lua
+UI\Widgets.lua
+UI\Arrow.lua
+UI\Tracker.lua
+UI\RouteWindow.lua
+Init.lua
