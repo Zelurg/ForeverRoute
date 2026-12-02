@@ -89,7 +89,7 @@ local function ShowRowTooltip(row)
     GameTooltip:AddLine(string.format("%s  %.1f, %.1f", ns.Geo.MapName(s.map), (s.x or 0) * 100, (s.y or 0) * 100), 0.7, 0.7, 0.7)
     GameTooltip:AddLine(string.format("ID %d   [%d]   " .. L.EST_LEVEL, s.q, s.qlvl or 0, s.lvl or 0), 0.7, 0.7, 0.7)
     if s.xp and s.xp > 0 then GameTooltip:AddLine("+" .. s.xp .. " XP", 0.5, 0.8, 1) end
-    GameTooltip:AddLine("ЛКМ — сделать текущим, ПКМ — исключить квест", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
 

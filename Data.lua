@@ -78,7 +78,7 @@ function Data.Init()
         end
     end
 
-    local xp = Lib.Support.Get("QuestXP")
+    local xp = Lib.Support and Lib.Support.Get and Lib.Support.Get("QuestXP")
     if xp and type(xp.db) == "table" then questXP = xp.db end
     return true
 end
