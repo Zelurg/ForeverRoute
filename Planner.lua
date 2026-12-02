@@ -207,9 +207,11 @@ local JUNK_SORTS = {
 -- (отсекает квесты с низким требуемым уровнем, но уровнем квеста 60)
 local MAX_QUEST_LEVEL_GAP = 10
 
---- Мусорный квест: повторяемый, служебной категории или заведомо не по уровню
+--- Мусорный квест: вырезанный, повторяемый, служебной категории или заведомо не по уровню
 function Planner.IsJunk(q, level)
-    if q.repeatable then return true, "repeatable" end
+    if q.removed then return true, "removed" end
+    -- specialFlags: 1 = Repeatable, 4 = Monthly reset (тоже повторяемый)
+    if q.repeatable or (q.specialFlags and q.specialFlags % 2 == 1) then return true, "repeatable" end
     if q.zoneOrSort and JUNK_SORTS[q.zoneOrSort] then return true, "category" end
     if level and q.questLevel and q.questLevel > level + MAX_QUEST_LEVEL_GAP then return true, "toohigh" end
     return false

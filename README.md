@@ -66,6 +66,6 @@
 
 ```
 cd путь/к/QuestieDB
-lua5.1 путь/к/ForeverRoute/tests/run.lua        # планировщик: 6 сценариев, проверка порядка шагов и цепочек
+lua5.1 путь/к/ForeverRoute/tests/run.lua        # планировщик: 7 сценариев, проверка порядка шагов и цепочек
 lua5.1 путь/к/ForeverRoute/tests/ui_smoke.lua   # загрузка по .toc, вход в игру, UI, команды, автоквесты
 ```
